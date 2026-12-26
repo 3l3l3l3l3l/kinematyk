@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { RobotSceneController, type GizmoMode } from './scene/RobotScene';
+import { SwarmCellSceneController } from './scene/SwarmCellScene';
+import type { SwarmEngineSnapshot } from './engine/swarmEngine';
 import { TopBar } from './components/TopBar';
+import { SwarmTopBar } from './components/SwarmTopBar';
+import { SwarmInspectorPanel } from './components/SwarmInspectorPanel';
 import { TeachPendant } from './components/TeachPendant';
 import { StatusBar } from './components/StatusBar';
 import { TelemetryPanel } from './components/TelemetryPanel';
 import { PostProcessorModal } from './components/PostProcessorModal';
 import { useRobotStore } from './store/useRobotStore';
+import { useSwarmStore } from './store/useSwarmStore';
 import type { ViewCameraPreset } from './types/program';
+import type { SwarmCameraPreset, SwarmRobotId } from './types/robotics';
 
-const CAMERA_BUTTONS: Array<{ id: ViewCameraPreset; label: string }> = [
+const SINGLE_CAM_BUTTONS: Array<{ id: ViewCameraPreset; label: string }> = [
   { id: 'iso', label: 'Izometria' },
   { id: 'front', label: 'Przód' },
   { id: 'top', label: 'Góra' },
@@ -16,7 +22,160 @@ const CAMERA_BUTTONS: Array<{ id: ViewCameraPreset; label: string }> = [
   { id: 'turntable', label: 'Turntable' },
 ];
 
-export function App() {
+const SWARM_CAM_BUTTONS: Array<{ id: SwarmCameraPreset; label: string }> = [
+  { id: 'orbit', label: 'Orbit (Free)' },
+  { id: 'overview', label: 'Overview Cell' },
+  { id: 'tcp', label: 'Close-up TCP' },
+  { id: 'follow-r1', label: 'Follow R1' },
+];
+
+function SwarmCellView() {
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const controllerRef = useRef<SwarmCellSceneController | null>(null);
+  const lastEscTimeRef = useRef(0);
+  const [snapshot, setSnapshot] = useState<SwarmEngineSnapshot | null>(null);
+
+  const cameraPreset = useSwarmStore((s) => s.cameraPreset);
+  const panelCollapsed = useSwarmStore((s) => s.panelCollapsed);
+  const fps = useSwarmStore((s) => s.fps);
+  const cycleTimeSec = useSwarmStore((s) => s.cycleTimeSec);
+  const activeRobotId = useSwarmStore((s) => s.activeRobotId);
+  const requestSwarmCamera = useSwarmStore((s) => s.requestSwarmCamera);
+  const triggerEStop = useSwarmStore((s) => s.triggerEStop);
+
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const ctrl = new SwarmCellSceneController(el, setSnapshot);
+    controllerRef.current = ctrl;
+    return () => {
+      ctrl.dispose();
+      controllerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        const now = performance.now();
+        if (now - lastEscTimeRef.current < 450) {
+          triggerEStop();
+          lastEscTimeRef.current = 0;
+        } else {
+          lastEscTimeRef.current = now;
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [triggerEStop]);
+
+  const handleManualJoint = (id: SwarmRobotId, idx: number, deg: number) => {
+    controllerRef.current?.setManualJointDeg(id, idx, deg);
+  };
+
+  const handleReset = () => {
+    useSwarmStore.getState().resetEStop();
+    controllerRef.current?.resetCycle();
+  };
+
+  const activeRobot = snapshot?.robots[activeRobotId];
+
+  return (
+    <div className="w-screen h-screen flex flex-col bg-[#12151A] text-[#E6EBF2] overflow-hidden">
+      <SwarmTopBar onResetCycle={handleReset} />
+
+      <main className="flex-1 flex min-h-0 overflow-hidden">
+        <section className="flex-1 relative min-w-0 min-h-0 bg-[#1F242C] overflow-hidden">
+          <div ref={viewportRef} className="w-full h-full" />
+
+          {/* Cinematic camera presets */}
+          <div className="absolute top-2.5 left-2.5 flex items-center gap-2 pointer-events-auto">
+            <div className="flex border border-[#262C36] bg-[#12151A]/90 backdrop-blur-[2px]">
+              {SWARM_CAM_BUTTONS.map((cam, idx) => (
+                <button
+                  key={cam.id}
+                  type="button"
+                  onClick={() => requestSwarmCamera(cam.id)}
+                  className={`h-[26px] px-2.5 text-[10.5px] font-mono cursor-pointer transition-colors ${
+                    idx < SWARM_CAM_BUTTONS.length - 1 ? 'border-r border-[#262C36]' : ''
+                  } ${
+                    cameraPreset === cam.id
+                      ? 'bg-[#E85D04] text-white font-semibold'
+                      : 'text-[#94A0B2] hover:text-[#E6EBF2] hover:bg-[#1E232B]'
+                  }`}
+                >
+                  {cam.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Bottom-left live Swarm Cell telemetry & interlock pills */}
+          <div className="absolute bottom-2.5 left-2.5 flex items-center gap-2 pointer-events-none flex-wrap">
+            {snapshot?.sharedZones.map((z) => {
+              const col =
+                z.state === 'interlock'
+                  ? 'border-[#DC2626] text-[#F87171]'
+                  : z.state === 'occupied'
+                    ? 'border-[#D97706] text-[#FBBF24]'
+                    : 'border-[#262C36] text-[#4ADE80]';
+              return (
+                <div
+                  key={z.id}
+                  className={`px-2 py-0.5 border bg-[#12151A]/90 font-mono text-[10px] ${col}`}
+                >
+                  {z.id}: {z.state === 'interlock' ? `LOCK (${z.owner})` : z.state === 'occupied' ? z.owner : 'FREE'}
+                </div>
+              );
+            })}
+            {snapshot?.sensorTriggered !== undefined && (
+              <div className="px-2 py-0.5 border border-[#262C36] bg-[#12151A]/90 font-mono text-[10px]">
+                DI0:{' '}
+                <span className={snapshot.sensorTriggered ? 'text-[#4ADE80] font-semibold' : 'text-[#8B95A5]'}>
+                  {snapshot.sensorTriggered ? 'DETAL' : 'BRAK'}
+                </span>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {!panelCollapsed && (
+          <SwarmInspectorPanel
+            snapshot={snapshot}
+            onManualJointDeg={handleManualJoint}
+            onResetCycle={handleReset}
+          />
+        )}
+      </main>
+
+      <footer className="h-[28px] shrink-0 bg-[#12151A] border-t border-[#262C36] px-3 flex items-center justify-between gap-3 font-mono text-[10.5px]">
+        <span className="text-[#8B95A5] truncate">
+          SWARM CELL 4×KR-6 • LPM/PPM: obrót kamery • Scroll: zoom • 2×Esc: E-STOP
+        </span>
+        <div className="flex items-center gap-3 tabular-nums shrink-0 text-[#E6EBF2]">
+          {activeRobot && (
+            <span>
+              <span className="text-[#8B95A5]">{activeRobot.id} TCP:</span>{' '}
+              {activeRobot.worldTcpPosMm[0].toFixed(0)} / {activeRobot.worldTcpPosMm[1].toFixed(0)} /{' '}
+              {activeRobot.worldTcpPosMm[2].toFixed(0)} mm
+            </span>
+          )}
+          <span className="text-[#262C36]">|</span>
+          <span>
+            <span className="text-[#8B95A5]">CYKL:</span> {cycleTimeSec.toFixed(1)}s
+          </span>
+          <span className="text-[#262C36]">|</span>
+          <span className={fps >= 45 ? 'text-[#4ADE80]' : 'text-[#FBBF24]'}>
+            {fps} FPS
+          </span>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+function SingleArmView() {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<RobotSceneController | null>(null);
   const lastEscTimeRef = useRef(0);
@@ -58,7 +217,6 @@ export function App() {
     };
   }, []);
 
-  // Global double-Esc E-STOP safety shortcut
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -101,15 +259,14 @@ export function App() {
           <section className="flex-1 relative min-w-0 min-h-0 bg-[#262C34] overflow-hidden">
             <div ref={viewportRef} className="w-full h-full" />
 
-            {/* Camera preset bar */}
             <div className="absolute top-2.5 left-2.5 flex items-center gap-2 pointer-events-auto flex-wrap">
               <div className="flex border border-[#2B323D] bg-[#171B21]/92 backdrop-blur-[2px]">
-                {CAMERA_BUTTONS.map((cam, idx) => (
+                {SINGLE_CAM_BUTTONS.map((cam, idx) => (
                   <button
                     key={cam.id}
                     type="button"
                     onClick={() => requestCamera(cam.id)}
-                    className={`h-[26px] px-2.5 text-[11px] font-mono cursor-pointer transition-colors ${idx < CAMERA_BUTTONS.length - 1 ? 'border-r border-[#2B323D]' : ''} ${cameraMode === cam.id ? 'bg-[#EA580C] text-white font-semibold' : 'text-[#94A0B2] hover:bg-[#232933] hover:text-[#E6EBF2]'}`}
+                    className={`h-[26px] px-2.5 text-[11px] font-mono cursor-pointer transition-colors ${idx < SINGLE_CAM_BUTTONS.length - 1 ? 'border-r border-[#2B323D]' : ''} ${cameraMode === cam.id ? 'bg-[#EA580C] text-white font-semibold' : 'text-[#94A0B2] hover:bg-[#232933] hover:text-[#E6EBF2]'}`}
                   >
                     {cam.label}
                   </button>
@@ -124,7 +281,6 @@ export function App() {
               )}
             </div>
 
-            {/* PiP Wrist Camera frame overlay (matches WebGL scissor rect: left 12, bottom 44, 212x136) */}
             {showPiP && (
               <div
                 className="absolute pointer-events-none border border-[#EA580C] flex flex-col justify-between"
@@ -144,7 +300,6 @@ export function App() {
               </div>
             )}
 
-            {/* Bottom-left minimal industrial telemetry badge strip */}
             <div className="absolute bottom-2.5 left-2.5 flex items-center gap-2 pointer-events-auto">
               {showTrail && (
                 <div className="flex items-center gap-2.5 px-2.5 py-1 border border-[#2B323D] bg-[#171B21]/92 text-[10.5px] font-mono text-[#94A0B2]">
@@ -179,4 +334,9 @@ export function App() {
       {postProcessorOpen && <PostProcessorModal onClose={() => setPostProcessorOpen(false)} />}
     </div>
   );
+}
+
+export function App() {
+  const mode = useSwarmStore((s) => s.mode);
+  return mode === 'swarm' ? <SwarmCellView /> : <SingleArmView />;
 }

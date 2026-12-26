@@ -15,6 +15,7 @@ import {
 import { TOOL_LIST, type ToolId } from '../kinematics';
 import { PRESET_PROGRAMS } from '../presets/programs';
 import { useRobotStore } from '../store/useRobotStore';
+import { useSwarmStore } from '../store/useSwarmStore';
 import type { ExportedProgramFile, SceneOverlaySettings } from '../types/program';
 
 interface TopBarProps {
@@ -52,6 +53,8 @@ export function TopBar({ onOpenPostProcessor, isRecording, onToggleRecord }: Top
   const setProgramError = useRobotStore((s) => s.setProgramError);
   const triggerEStop = useRobotStore((s) => s.triggerEStop);
   const resetSafety = useRobotStore((s) => s.resetSafety);
+  const simMode = useSwarmStore((s) => s.mode);
+  const setSimMode = useSwarmStore((s) => s.setMode);
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
@@ -106,18 +109,34 @@ export function TopBar({ onOpenPostProcessor, isRecording, onToggleRecord }: Top
 
   return (
     <header className="h-[44px] shrink-0 bg-[#171B21] border-b border-[#2B323D] px-2.5 flex items-center justify-between gap-2">
-      {/* Left: Brand + Preset + Tool */}
+      {/* Left: Brand + Mode Toggle + Preset + Tool */}
       <div className="flex items-center gap-2 min-w-0">
         <div className="flex items-center gap-1.5 shrink-0 pr-0.5">
           <img src="/favicon.svg" alt="" className="w-[22px] h-[22px] block" />
-          <div className="flex items-baseline gap-1">
-            <span className="font-mono font-bold text-[12.5px] tracking-wider text-[#F1F5F9]">
-              KINEMATYK
-            </span>
-            <span className="hidden md:inline font-mono text-[9.5px] text-[#EA580C] font-semibold">
-              6-DOF
-            </span>
-          </div>
+          <span className="font-mono font-bold text-[12.5px] tracking-wider text-[#F1F5F9]">
+            KINEMATYK
+          </span>
+        </div>
+        <div className="h-4 w-px bg-[#2B323D] shrink-0" />
+        <div className="flex border border-[#262C36] bg-[#0D1014] shrink-0">
+          <button
+            type="button"
+            onClick={() => setSimMode('single')}
+            className={`h-[26px] px-2 text-[10.5px] font-mono font-semibold border-r border-[#262C36] cursor-pointer ${
+              simMode === 'single' ? 'bg-[#38BDF8] text-[#0B1117]' : 'text-[#8B95A5] hover:text-[#E6EBF2]'
+            }`}
+          >
+            SINGLE
+          </button>
+          <button
+            type="button"
+            onClick={() => setSimMode('swarm')}
+            className={`h-[26px] px-2 text-[10.5px] font-mono font-semibold cursor-pointer ${
+              simMode === 'swarm' ? 'bg-[#E85D04] text-white' : 'text-[#8B95A5] hover:text-[#E6EBF2]'
+            }`}
+          >
+            SWARM
+          </button>
         </div>
         <div className="h-4 w-px bg-[#2B323D] shrink-0" />
         <select

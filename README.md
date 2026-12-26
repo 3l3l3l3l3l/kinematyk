@@ -1,37 +1,33 @@
 # Kinematyk
 
-Interaktywny symulator robota przemysłowego 6-DOF działający w przeglądarce (React 19, TypeScript, Three.js / WebGL, Zustand, Tailwind CSS).
+Przeglądarkowy symulator przemysłowej celi robotycznej **6-DOF & Multi-Robot Swarm (4×KR-6)** w estetyce HMI / SCADA (React 19, TypeScript, Three.js / WebGL, Zustand, Tailwind CSS).
 
-![Kinematyk — podgląd symulatora](./public/preview.png)
+![Kinematyk — podgląd celi Swarm](./public/preview.png)
 
 ## Demo
 
 - **Live:** https://kinematyk.pages.dev
 
-## Funkcje
+## Tryby pracy
 
-- **Kinematyka prosta i odwrotna (FK/IK):** parametry Denavita-Hartenberga, solver DLS z wyborem konfiguracji (Łokieć ↑/↓, Flip/No-Flip), wykrywanie osobliwości Jakobianu i analiza manipulowalności.
-- **Planowanie ruchu:** trajektorie `PTP`, `LIN` i `CIRC` z wygładzaniem narożników (Zone/CNT), planowanie bezkolizyjne `RRT-Connect` oraz obsługa osi zewnętrznych (`E1` szyna liniowa, `E2` stół obrotowy).
-- **Realistyczne środowisko 3D (PBR):** renderer `ACESFilmicToneMapping`, proceduralne środowisko refleksyjne `PMREMGenerator`, miękkie cienie `PCFSoftShadowMap` (`2048×2048`), tekstury proceduralne (pomarańcz proszkowy, szczotkowane aluminium, czarny polimer, posadzka betonowo-epoksydowa, strefa bezpieczeństwa z podziałką metryczną).
-- **Narzędzia i procesy:** dwuszczękowy chwytak równoległy, przyssawka próżniowa, palnik spawalniczy (łuk, iskry, chłodzenie spoiny) i ploter z importem SVG.
-- **Panel HMI (Teach Pendant):** ciemny grafitowy interfejs operatorski z odczytami monospace dla `J1–J6` i `TCP (X, Y, Z, R, P, Y)`, paskami zakresów pracy, estymatorem momentów (Nm), telemetrią, I/O (`DI0–DI7` / `DO0–DO7`), E-STOP oraz kamerą nadgarstkową PiP.
-- **Postprocesor:** eksport programów do `KUKA KRL (.src)`, `ABB RAPID (.mod)`, `URScript (.script)` oraz `G-code (.gcode)` oraz zapis/odczyt JSON.
-- **Scena CAD:** import własnych modeli `.stl` / `.obj` jako detali lub przeszkód kolizyjnych.
+- **SWARM CELL (domyślny):** 4 zsynchronizowane roboty `KR-6` wokół centralnego przenośnika taśmowego ze stołem obrotowym, uchwytem spawalniczym, wygrodzeniem bezpieczeństwa i kolumną Andon:
+  - *Pick & Place Line* — pobieranie detali z taśmy (`R1`), obróbka na stole obrotowym (`R2`, `R3`) i paletyzacja (`R4`) z interlockiem stref współdzielonych `Z1` / `Z2`.
+  - *Dual-Arm Spot Welding* — cztery głowice spawalnicze obrabiające centralną ramę stalową z efektami łuku i iskier.
+  - *Swarm Mirror / Choreo* — harmoniczny ruch fazowy wszystkich ramion do testowania płynności IK i dystansów między robotami.
+- **SINGLE ARM (Precision Lab):** pełna kontrola pojedynczego manipulatora — FK/IK (DLS + Jakobian), konfiguracje Łokieć ↑/↓ i Flip/No-Flip, ręczne waypointy `PTP`/`LIN`/`CIRC`, wygładzanie Zone/CNT, planowanie bezkolizyjne `RRT-Connect`, ploter SVG, spawanie, import `.stl`/`.obj`, I/O (`DI0–DI7`/`DO0–DO7`), E-STOP oraz kamera nadgarstkowa PiP.
 
-## Stack
+## Funkcje inżynierskie
 
-- React 19 + TypeScript + Vite
-- Three.js (WebGL, PBR, EffectComposer)
-- Zustand
-- Tailwind CSS v4
-- Vitest
+- **Collision Avoidance & Zone Locking:** bieżący pomiar minimalnych dystansów między segmentami/TCP sąsiednich robotów oraz automatyczne wstrzymywanie (interlock) przy zajętej strefie współdzielonej (zielona / żółta / czerwona).
+- **Współdzielone zasoby PBR (60 FPS):** `ACESFilmicToneMapping` (`1.08`), `SRGBColorSpace`, `PCFSoftShadowMap` (`2048×2048`), proceduralne mapy `PMREMGenerator`, współdzielone tekstury i geometrie między 4 robotami oraz `InstancedMesh` dla śrub, żeber cokołu i rolek przenośnika.
+- **Eksport kodu przemysłowego:** generator **KUKA KRL (`.src`)**, **ABB RAPID (`.mod`)** i **URScript (`.script`)** (plus `G-code` w trybie Single Arm) z podświetlaniem składni, kopiowaniem i pobieraniem.
 
 ## Skrypty
 
 ```bash
 npm install
 npm run dev        # lokalny serwer deweloperski
-npm test           # testy jednostkowe kinematyki, RRT i postprocesora
-npm run typecheck  # sprawdzenie typów TypeScript
-npm run build      # produkcyjny build do katalogu dist/
+npm test           # testy jednostkowe FK/IK, RRT, Swarm & interlocków
+npm run typecheck  # kontrola typów TypeScript
+npm run build      # build produkcyjny do dist/
 ```

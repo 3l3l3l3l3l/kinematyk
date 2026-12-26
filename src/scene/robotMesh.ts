@@ -195,27 +195,74 @@ function buildFinnedServo(radiusMm: number, lengthMm: number, axis: 'y' | 'z', d
   return g;
 }
 
+export interface SharedRobotAssets {
+  powderMaps: ReturnType<typeof createPowderCoatMaps>;
+  brushedMaps: ReturnType<typeof createBrushedMetalMaps>;
+  polymerMaps: ReturnType<typeof createPolymerMaps>;
+  vernierTex: THREE.CanvasTexture;
+  warnTex: THREE.CanvasTexture;
+  plateTex: THREE.CanvasTexture;
+  aoTex: THREE.CanvasTexture;
+  axisDecalTextures: Map<string, THREE.CanvasTexture>;
+  dispose: () => void;
+}
+
+export function createSharedRobotAssets(): SharedRobotAssets {
+  const axisDecalTextures = new Map<string, THREE.CanvasTexture>();
+  for (const label of ['J1', 'J2', 'J3', 'J4', 'J5', 'J6']) {
+    axisDecalTextures.set(label, createAxisLabelDecal(label));
+  }
+  const powderMaps = createPowderCoatMaps();
+  const brushedMaps = createBrushedMetalMaps();
+  const polymerMaps = createPolymerMaps();
+  const vernierTex = createVernierScaleTexture();
+  const warnTex = createWarningTriangleDecal();
+  const plateTex = createNameplateDecal();
+  const aoTex = createContactShadowTexture();
+  return {
+    powderMaps,
+    brushedMaps,
+    polymerMaps,
+    vernierTex,
+    warnTex,
+    plateTex,
+    aoTex,
+    axisDecalTextures,
+    dispose: () => {
+      powderMaps.dispose();
+      brushedMaps.dispose();
+      polymerMaps.dispose();
+      vernierTex.dispose();
+      warnTex.dispose();
+      plateTex.dispose();
+      aoTex.dispose();
+      axisDecalTextures.forEach((t) => t.dispose());
+    },
+  };
+}
+
 export interface CreateRobotOptions {
   isGhost?: boolean;
+  sharedAssets?: SharedRobotAssets;
 }
 
 export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshRig {
   const isGhost = options.isGhost ?? false;
+  const ownsAssets = !isGhost && !options.sharedAssets;
   const root = new THREE.Group();
 
-  // Shared procedural PBR texture sets (disposed cleanly on unmount!)
-  const powderMaps = isGhost ? null : createPowderCoatMaps();
-  const brushedMaps = isGhost ? null : createBrushedMetalMaps();
-  const polymerMaps = isGhost ? null : createPolymerMaps();
-  const vernierTex = isGhost ? null : createVernierScaleTexture();
-  const warnTex = isGhost ? null : createWarningTriangleDecal();
-  const plateTex = isGhost ? null : createNameplateDecal();
-  const aoTex = isGhost ? null : createContactShadowTexture();
-  const axisDecalTextures: THREE.CanvasTexture[] = [];
+  // Shared or owned procedural PBR texture sets (disposed cleanly on unmount!)
+  const assets = isGhost ? null : options.sharedAssets ?? createSharedRobotAssets();
+  const powderMaps = assets ? assets.powderMaps : null;
+  const brushedMaps = assets ? assets.brushedMaps : null;
+  const polymerMaps = assets ? assets.polymerMaps : null;
+  const vernierTex = assets ? assets.vernierTex : null;
+  const warnTex = assets ? assets.warnTex : null;
+  const plateTex = assets ? assets.plateTex : null;
+  const aoTex = assets ? assets.aoTex : null;
 
   const mkAxisDecal = (label: string, wMm: number, hMm: number): THREE.Mesh => {
-    const tex = createAxisLabelDecal(label);
-    axisDecalTextures.push(tex);
+    const tex = assets!.axisDecalTextures.get(label) ?? createAxisLabelDecal(label);
     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
     return new THREE.Mesh(new THREE.PlaneGeometry(wMm * MM, hMm * MM), mat);
   };
@@ -473,6 +520,31 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
 
   // Instanced socket-head hex cap bolts (8x) + washers around pedestal flange
   addBoltCircle(baseGroup, 114, 8, 6.8, 12, 'z', brushedAluMat, [0, 0, 32]);
+
+  // 8x chamfered cast strengthening gusset ribs radiating around pedestal base
+  if (!isGhost) {
+    const ribShape = new THREE.Shape();
+    ribShape.moveTo(0, 0);
+    ribShape.lineTo(36 * MM, 0);
+    ribShape.lineTo(14 * MM, 64 * MM);
+    ribShape.lineTo(0, 74 * MM);
+    ribShape.closePath();
+    const ribGeo = new THREE.ExtrudeGeometry(ribShape, { depth: 8 * MM, bevelEnabled: true, bevelSize: 1 * MM, bevelThickness: 1 * MM, bevelSegments: 1 });
+    ribGeo.rotateX(Math.PI / 2);
+    ribGeo.translate(0, 4 * MM, 0);
+    const ribInst = new THREE.InstancedMesh(ribGeo, secondaryMat, 8);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < 8; i++) {
+      const ang = ((i + 0.5) / 8) * Math.PI * 2;
+      dummy.position.set(Math.cos(ang) * 88 * MM, Math.sin(ang) * 88 * MM, 28 * MM);
+      dummy.rotation.set(0, 0, ang);
+      dummy.updateMatrix();
+      ribInst.setMatrixAt(i, dummy.matrix);
+    }
+    ribInst.instanceMatrix.needsUpdate = true;
+    ribInst.castShadow = true;
+    baseGroup.add(ribInst);
+  }
 
   if (!isGhost) {
     // Nameplate & BHP Warning Triangle decals flush with tapered pedestal surface
@@ -1034,10 +1106,16 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
     }
 
     if (mainCable && airTube) {
+      if (root.parent) root.parent.updateMatrixWorld(true);
+      else root.updateMatrixWorld(true);
       cableAnchor1.getWorldPosition(c1);
       cableAnchor2.getWorldPosition(c2);
       cableAnchor3.getWorldPosition(c3);
       cableAnchor4.getWorldPosition(c4);
+      root.worldToLocal(c1);
+      root.worldToLocal(c2);
+      root.worldToLocal(c3);
+      root.worldToLocal(c4);
       cMid.lerpVectors(c2, c3, 0.5);
       cMid.z += 0.056;
       mainCable.update([c1, c2, cMid, c3, c4]);
@@ -1065,14 +1143,9 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
   const dispose = () => {
     mainCable?.dispose();
     airTube?.dispose();
-    powderMaps?.dispose();
-    brushedMaps?.dispose();
-    polymerMaps?.dispose();
-    vernierTex?.dispose();
-    warnTex?.dispose();
-    plateTex?.dispose();
-    aoTex?.dispose();
-    axisDecalTextures.forEach((t) => t.dispose());
+    if (ownsAssets && assets) {
+      assets.dispose();
+    }
     root.traverse((obj) => {
       if (obj instanceof THREE.Mesh || obj instanceof THREE.InstancedMesh) {
         obj.geometry.dispose();

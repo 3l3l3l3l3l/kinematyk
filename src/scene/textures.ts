@@ -712,13 +712,13 @@ export function createNameplateDecal(): THREE.CanvasTexture {
   ctx.strokeRect(4, 4, w - 8, h - 8);
 
   ctx.fillStyle = '#f1f5f9';
-  ctx.font = 'bold 26px monospace';
-  ctx.fillText('KINEMATYK', 18, 38);
+  ctx.font = 'bold 24px monospace';
+  ctx.fillText('KINEMATYK KR-6', 16, 38);
   ctx.fillStyle = '#94a3b8';
   ctx.font = 'bold 12px monospace';
-  ctx.fillText('K6  •  6-DOF  •  10 KG  •  789 MM', 18, 61);
+  ctx.fillText('6-DOF  •  MAX 10 KG  •  789 MM', 16, 61);
   ctx.fillStyle = '#e85d04';
-  ctx.fillRect(18, 72, 108, 6);
+  ctx.fillRect(16, 72, 114, 6);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
