@@ -6,6 +6,7 @@ import {
   createBrushedMetalMaps,
   createContactShadowTexture,
   createNameplateDecal,
+  createPolymerMaps,
   createPowderCoatMaps,
   createVernierScaleTexture,
   createWarningTriangleDecal,
@@ -22,9 +23,9 @@ interface ThemePalette {
 }
 
 const ROBOT_THEMES: Record<RobotThemeId, ThemePalette> = {
-  orange: { body: 0xd95312, secondary: 0x1e2530, accent: 0xea580c, metalness: 0.16, clearcoat: 0.44 },
-  white: { body: 0xe8ecf1, secondary: 0x2c3543, accent: 0x2563eb, metalness: 0.12, clearcoat: 0.48 },
-  graphite: { body: 0x2a3340, secondary: 0x526071, accent: 0xf97316, metalness: 0.36, clearcoat: 0.38 },
+  orange: { body: 0xe85d04, secondary: 0x1e2228, accent: 0xea580c, metalness: 0.15, clearcoat: 0.28 },
+  white: { body: 0xd9dee5, secondary: 0x242a33, accent: 0x3b82f6, metalness: 0.14, clearcoat: 0.32 },
+  graphite: { body: 0x262c35, secondary: 0x4b5563, accent: 0xea580c, metalness: 0.38, clearcoat: 0.3 },
 };
 
 export interface RobotMeshRig {
@@ -87,7 +88,7 @@ function setMatrixFromMat4(obj: THREE.Object3D, m: Mat4): void {
 class DynamicCableTube {
   public readonly mesh: THREE.Mesh;
   private readonly tubularSegs: number;
-  private readonly radialSegs = 7;
+  private readonly radialSegs = 10;
   private readonly radius: number;
   private readonly ribbed: boolean;
   private readonly positions: Float32Array;
@@ -99,7 +100,7 @@ class DynamicCableTube {
   private readonly upRef = new THREE.Vector3(0, 0, 1);
   private readonly altRef = new THREE.Vector3(1, 0, 0);
 
-  constructor(material: THREE.Material, radiusM: number, ribbed: boolean, tubularSegs = 30) {
+  constructor(material: THREE.Material, radiusM: number, ribbed: boolean, tubularSegs = 40) {
     this.radius = radiusM;
     this.ribbed = ribbed;
     this.tubularSegs = tubularSegs;
@@ -205,6 +206,7 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
   // Shared procedural PBR texture sets (disposed cleanly on unmount!)
   const powderMaps = isGhost ? null : createPowderCoatMaps();
   const brushedMaps = isGhost ? null : createBrushedMetalMaps();
+  const polymerMaps = isGhost ? null : createPolymerMaps();
   const vernierTex = isGhost ? null : createVernierScaleTexture();
   const warnTex = isGhost ? null : createWarningTriangleDecal();
   const plateTex = isGhost ? null : createNameplateDecal();
@@ -218,9 +220,10 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
     return new THREE.Mesh(new THREE.PlaneGeometry(wMm * MM, hMm * MM), mat);
   };
 
-  const ghostMat = new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.2, depthWrite: false });
+  const ghostMat = new THREE.MeshBasicMaterial({ color: 0xea580c, transparent: true, opacity: 0.22, depthWrite: false });
 
-  // Physical PBR materials
+  // Physical PBR materials calibrated to industrial spec:
+  // Powder-coat: roughness 0.35–0.42 (via map * 1.0), metalness 0.15
   const bodyPaintMat = isGhost
     ? ghostMat
     : new THREE.MeshPhysicalMaterial({
@@ -229,68 +232,84 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
         roughness: 1.0,
         roughnessMap: powderMaps!.roughnessMap,
         bumpMap: powderMaps!.bumpMap,
-        bumpScale: 0.0005,
+        bumpScale: 0.00065,
         clearcoat: ROBOT_THEMES.orange.clearcoat,
-        clearcoatRoughness: 0.26,
+        clearcoatRoughness: 0.34,
       });
 
   const secondaryMat = isGhost
     ? ghostMat
     : new THREE.MeshPhysicalMaterial({
         color: ROBOT_THEMES.orange.secondary,
-        metalness: 0.56,
+        metalness: 0.18,
         roughness: 1.0,
         roughnessMap: powderMaps!.roughnessMap,
         bumpMap: powderMaps!.bumpMap,
-        bumpScale: 0.0004,
-        clearcoat: 0.15,
+        bumpScale: 0.0005,
+        clearcoat: 0.12,
       });
 
   const accentRingMat = isGhost
     ? ghostMat
     : new THREE.MeshPhysicalMaterial({
         color: ROBOT_THEMES.orange.accent,
-        metalness: 0.22,
-        roughness: 0.34,
-        clearcoat: 0.38,
+        metalness: 0.15,
+        roughness: 0.38,
+        clearcoat: 0.22,
       });
 
+  // Brushed steel / anodized aluminum: metalness 0.85, roughness 0.25–0.32
   const brushedAluMat = isGhost
     ? ghostMat
     : new THREE.MeshStandardMaterial({
-        color: 0xd0d7e0,
-        metalness: 0.89,
+        color: 0xcbd3dc,
+        metalness: 0.85,
         roughness: 1.0,
         roughnessMap: brushedMaps!.roughnessMap,
         bumpMap: brushedMaps!.bumpMap,
-        bumpScale: 0.0007,
+        bumpScale: 0.0008,
       });
 
   const darkAnodizedMat = isGhost
     ? ghostMat
     : new THREE.MeshStandardMaterial({
-        color: 0x1b222c,
-        metalness: 0.78,
-        roughness: 0.32,
+        color: 0x1e2228,
+        metalness: 0.82,
+        roughness: 0.3,
         bumpMap: brushedMaps!.bumpMap,
-        bumpScale: 0.0004,
+        bumpScale: 0.00045,
       });
 
+  // Matte black polymer / elastomer seals, motor covers & corrugated conduit: roughness 0.85, metalness 0.05
   const rubberMat = isGhost
     ? ghostMat
-    : new THREE.MeshStandardMaterial({ color: 0x14181e, metalness: 0.02, roughness: 0.9 });
+    : new THREE.MeshStandardMaterial({
+        color: 0x15181d,
+        metalness: 0.05,
+        roughness: 1.0,
+        roughnessMap: polymerMaps!.roughnessMap,
+        bumpMap: polymerMaps!.bumpMap,
+        bumpScale: 0.0005,
+      });
 
   const copperMat = isGhost
     ? ghostMat
-    : new THREE.MeshStandardMaterial({ color: 0xc86d3b, metalness: 0.95, roughness: 0.2 });
+    : new THREE.MeshStandardMaterial({ color: 0xc86d3b, metalness: 0.92, roughness: 0.22 });
 
   const blueTubeMat = isGhost
     ? ghostMat
-    : new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.08, roughness: 0.38 });
+    : new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.06, roughness: 0.42 });
 
   const cableMat = isGhost
     ? ghostMat
-    : new THREE.MeshStandardMaterial({ color: 0x181b20, metalness: 0.06, roughness: 0.78 });
+    : new THREE.MeshStandardMaterial({
+        color: 0x171a1f,
+        metalness: 0.05,
+        roughness: 1.0,
+        roughnessMap: polymerMaps!.roughnessMap,
+        bumpMap: polymerMaps!.bumpMap,
+        bumpScale: 0.0005,
+      });
 
   const collisionMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.18, roughness: 0.4 });
 
@@ -332,21 +351,101 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
   const cylY = (rTop: number, rBot: number, len: number, segs = 32) =>
     new THREE.CylinderGeometry(rTop * MM, rBot * MM, len * MM, segs);
 
-  // --- 0. STATIC BASE PEDESTAL (LatheGeometry + InstancedMesh bolts + decals + Contact AO) ---
+  // Reusable helper for circular instanced socket-head hex cap bolt rings
+  const addBoltCircle = (
+    parent: THREE.Object3D,
+    circleRadiusMm: number,
+    count: number,
+    boltRadiusMm: number,
+    boltLenMm: number,
+    axis: 'y' | 'z',
+    mat: THREE.Material,
+    offset: [number, number, number],
+  ) => {
+    if (isGhost) return;
+    const bGeo = axis === 'z' ? cylZ(boltRadiusMm, boltRadiusMm, boltLenMm, 6) : cylY(boltRadiusMm, boltRadiusMm, boltLenMm, 6);
+    const inst = new THREE.InstancedMesh(bGeo, mat, count);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2;
+      if (axis === 'z') {
+        dummy.position.set(offset[0] * MM + Math.cos(ang) * circleRadiusMm * MM, offset[1] * MM + Math.sin(ang) * circleRadiusMm * MM, offset[2] * MM);
+        dummy.rotation.set(0, 0, ang);
+      } else {
+        dummy.position.set(offset[0] * MM + Math.cos(ang) * circleRadiusMm * MM, offset[1] * MM, offset[2] * MM + Math.sin(ang) * circleRadiusMm * MM);
+        dummy.rotation.set(0, ang, 0);
+      }
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    parent.add(inst);
+  };
+
+  // --- 0. STATIC BASE PEDESTAL (Square mounting plate + Lathe pedestal + InstancedMesh bolts + decals) ---
   const baseGroup = new THREE.Group();
+
+  // Heavy chamfered square steel mounting plate bolted to workbench
+  if (!isGhost) {
+    const mpShape = new THREE.Shape();
+    const mpHalf = 148 * MM, mpCh = 18 * MM;
+    mpShape.moveTo(-mpHalf + mpCh, -mpHalf);
+    mpShape.lineTo(mpHalf - mpCh, -mpHalf);
+    mpShape.lineTo(mpHalf, -mpHalf + mpCh);
+    mpShape.lineTo(mpHalf, mpHalf - mpCh);
+    mpShape.lineTo(mpHalf - mpCh, mpHalf);
+    mpShape.lineTo(-mpHalf + mpCh, mpHalf);
+    mpShape.lineTo(-mpHalf, mpHalf - mpCh);
+    mpShape.lineTo(-mpHalf, -mpHalf + mpCh);
+    mpShape.closePath();
+    const mpGeo = new THREE.ExtrudeGeometry(mpShape, {
+      depth: 10 * MM,
+      bevelEnabled: true,
+      bevelThickness: 2 * MM,
+      bevelSize: 2 * MM,
+      bevelSegments: 2,
+    });
+    const mountPlate = new THREE.Mesh(mpGeo, darkAnodizedMat);
+    mountPlate.position.z = 1 * MM;
+    mountPlate.castShadow = true;
+    mountPlate.receiveShadow = true;
+    baseGroup.add(mountPlate);
+
+    // 4x corner anchor M12 hex bolts + washers
+    const ancInst = new THREE.InstancedMesh(cylZ(9, 9, 12, 6), brushedAluMat, 4);
+    const ancWash = new THREE.InstancedMesh(cylZ(13, 13, 3, 20), brushedAluMat, 4);
+    const dummy = new THREE.Object3D();
+    let ai = 0;
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        dummy.position.set(sx * 118 * MM, sy * 118 * MM, 17 * MM);
+        dummy.rotation.set(0, 0, Math.PI / 6);
+        dummy.updateMatrix();
+        ancInst.setMatrixAt(ai, dummy.matrix);
+        dummy.position.z = 12.5 * MM;
+        dummy.updateMatrix();
+        ancWash.setMatrixAt(ai, dummy.matrix);
+        ai += 1;
+      }
+    }
+    ancInst.instanceMatrix.needsUpdate = true;
+    ancWash.instanceMatrix.needsUpdate = true;
+    baseGroup.add(ancInst, ancWash);
+  }
+
   const baseProfile = [
-    new THREE.Vector2(0.0, 0.0),
-    new THREE.Vector2(138 * MM, 0.0),
-    new THREE.Vector2(138 * MM, 18 * MM),
-    new THREE.Vector2(130 * MM, 26 * MM),
-    new THREE.Vector2(106 * MM, 30 * MM),
+    new THREE.Vector2(0.0, 12 * MM),
+    new THREE.Vector2(134 * MM, 12 * MM),
+    new THREE.Vector2(134 * MM, 24 * MM),
+    new THREE.Vector2(126 * MM, 32 * MM),
+    new THREE.Vector2(104 * MM, 36 * MM),
     new THREE.Vector2(94 * MM, 62 * MM),
     new THREE.Vector2(82 * MM, 178 * MM),
     new THREE.Vector2(86 * MM, 184 * MM),
     new THREE.Vector2(86 * MM, 192 * MM),
     new THREE.Vector2(0.0, 192 * MM),
   ];
-  const baseLatheGeo = new THREE.LatheGeometry(baseProfile, 40);
+  const baseLatheGeo = new THREE.LatheGeometry(baseProfile, 44);
   baseLatheGeo.rotateX(Math.PI / 2);
   const pedestal = new THREE.Mesh(baseLatheGeo, secondaryMat);
   if (!isGhost) {
@@ -355,53 +454,51 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
   }
   baseGroup.add(pedestal);
 
-  // Contact AO shadow grounded right below pedestal
+  // Matte black elastomer bearing seal between pedestal and rotating turret
+  if (!isGhost) {
+    const j1Seal = new THREE.Mesh(new THREE.TorusGeometry(84 * MM, 4.5 * MM, 10, 44), rubberMat);
+    j1Seal.position.z = 192 * MM;
+    baseGroup.add(j1Seal);
+  }
+
+  // Contact AO shadow grounded right below mounting plate
   if (!isGhost && aoTex) {
     const ao = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.42, 0.42),
-      new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false, opacity: 0.72 }),
+      new THREE.PlaneGeometry(0.46, 0.46),
+      new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false, opacity: 0.78 }),
     );
     ao.position.z = 0.0009;
     baseGroup.add(ao);
   }
 
-  // Instanced socket-head hex cap bolts (8x) around mounting flange
-  if (!isGhost) {
-    const boltGeo = cylZ(7.2, 7.2, 11, 6);
-    const bolts = new THREE.InstancedMesh(boltGeo, brushedAluMat, 8);
-    const dummy = new THREE.Object3D();
-    for (let i = 0; i < 8; i++) {
-      const ang = (i / 8) * Math.PI * 2;
-      dummy.position.set(Math.cos(ang) * 116 * MM, Math.sin(ang) * 116 * MM, 28 * MM);
-      dummy.rotation.set(0, 0, ang);
-      dummy.updateMatrix();
-      bolts.setMatrixAt(i, dummy.matrix);
-    }
-    bolts.instanceMatrix.needsUpdate = true;
-    baseGroup.add(bolts);
+  // Instanced socket-head hex cap bolts (8x) + washers around pedestal flange
+  addBoltCircle(baseGroup, 114, 8, 6.8, 12, 'z', brushedAluMat, [0, 0, 32]);
 
-    // Nameplate & BHP Warning Triangle decals on pedestal sides
+  if (!isGhost) {
+    // Nameplate & BHP Warning Triangle decals flush with tapered pedestal surface
     const plate = new THREE.Mesh(
-      new THREE.PlaneGeometry(88 * MM, 33 * MM),
+      new THREE.PlaneGeometry(80 * MM, 30 * MM),
       new THREE.MeshBasicMaterial({ map: plateTex }),
     );
-    plate.position.set(92 * MM, -10 * MM, 98 * MM);
-    plate.rotation.set(Math.PI / 2, -Math.PI / 2 + 0.08, 0);
+    plate.position.set(68 * MM, -62 * MM, 102 * MM);
+    plate.rotation.set(Math.PI / 2, 0.83, 0);
+    plate.rotateX(-0.08);
     baseGroup.add(plate);
 
     const warn = new THREE.Mesh(
       new THREE.PlaneGeometry(34 * MM, 34 * MM),
       new THREE.MeshBasicMaterial({ map: warnTex, transparent: true }),
     );
-    warn.position.set(4 * MM, -92 * MM, 118 * MM);
-    warn.rotation.x = Math.PI / 2;
+    warn.position.set(-40 * MM, -82.5 * MM, 118 * MM);
+    warn.rotation.set(Math.PI / 2, -0.45, 0);
+    warn.rotateX(-0.08);
     baseGroup.add(warn);
 
     // Vernier degree scale ring on J1 seam
     const scaleGeo = new THREE.CylinderGeometry(84.5 * MM, 84.5 * MM, 11 * MM, 44, 1, true);
     scaleGeo.rotateX(Math.PI / 2);
     const vernier = new THREE.Mesh(scaleGeo, new THREE.MeshBasicMaterial({ map: vernierTex }));
-    vernier.position.z = 197 * MM;
+    vernier.position.z = 199 * MM;
     baseGroup.add(vernier);
 
     const j1Decal = mkAxisDecal('J1', 36, 18);
@@ -468,6 +565,13 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
   const j2Collar = new THREE.Mesh(cylY(48, 48, 12, 32), brushedAluMat);
   j2Collar.position.set(JOINTS[0].a * MM, 49 * MM, JOINTS[0].d * MM);
   link1Group.add(j2Collar);
+  addBoltCircle(link1Group, 39, 8, 3.2, 6, 'y', darkAnodizedMat, [JOINTS[0].a, 54, JOINTS[0].d]);
+  if (!isGhost) {
+    const j2Seal = new THREE.Mesh(new THREE.TorusGeometry(47 * MM, 3.5 * MM, 8, 32), rubberMat);
+    j2Seal.rotation.x = Math.PI / 2;
+    j2Seal.position.set(JOINTS[0].a * MM, 43 * MM, JOINTS[0].d * MM);
+    link1Group.add(j2Seal);
+  }
 
   const cableAnchor1 = new THREE.Object3D();
   cableAnchor1.position.set(-76 * MM, 28 * MM, 295 * MM);
@@ -504,10 +608,15 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
   link2Group.add(armMesh);
 
   if (!isGhost) {
-    // Machined service hatch & longitudinal ribs
+    // Machined service hatch & structural casting ribs along lower arm
     const plate = new THREE.Mesh(new THREE.BoxGeometry((l2 - 86) * MM, 24 * MM, 6 * MM), brushedAluMat);
     plate.position.set(-(l2 / 2) * MM, 0, 86 * MM);
     link2Group.add(plate);
+    for (const ry of [-32 * MM, 32 * MM]) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry((l2 - 96) * MM, 7 * MM, 5 * MM), secondaryMat);
+      rib.position.set(-(l2 / 2) * MM, ry, 83 * MM);
+      link2Group.add(rib);
+    }
 
     const warn2 = new THREE.Mesh(
       new THREE.PlaneGeometry(28 * MM, 28 * MM),
@@ -525,11 +634,13 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
   shoulderDrum.position.set(-l2 * MM, 0, 38 * MM);
   registerBody('Ramię dolne (J2–J3)', shoulderDrum);
   link2Group.add(shoulderDrum);
+  addBoltCircle(link2Group, 36, 8, 3.0, 6, 'z', darkAnodizedMat, [-l2, 0, 87]);
 
   const elbowDrum = new THREE.Mesh(cylZ(40, 40, 108, 36), secondaryMat);
   elbowDrum.position.set(0, 0, 36 * MM);
   registerBody('Ramię dolne (J2–J3)', elbowDrum);
   link2Group.add(elbowDrum);
+  addBoltCircle(link2Group, 32, 8, 2.8, 6, 'z', brushedAluMat, [0, 0, -18]);
 
   if (!isGhost) {
     const j3Ring = new THREE.Mesh(cylZ(43, 43, 10, 36), accentRingMat);
@@ -594,6 +705,12 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
   const j4Ring = new THREE.Mesh(cylZ(36.5, 36.5, 11, 32), brushedAluMat);
   j4Ring.position.set(0, 0, 116 * MM);
   link3Group.add(j4Ring);
+  if (!isGhost) {
+    const j4Seal = new THREE.Mesh(new THREE.TorusGeometry(34.5 * MM, 2.8 * MM, 8, 32), rubberMat);
+    j4Seal.position.set(0, 0, 122 * MM);
+    link3Group.add(j4Seal);
+  }
+  addBoltCircle(link3Group, 30, 8, 2.2, 5, 'z', darkAnodizedMat, [0, 0, 119]);
 
   const cableAnchor3 = new THREE.Object3D();
   cableAnchor3.position.set(50 * MM, 0, -10 * MM);
@@ -695,8 +812,13 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
     link6Group.add(j6Decal);
   }
 
-  // Tool A: Detailed Parallel 2-Finger Gripper
+  // Tool A: CNC-Machined Parallel 2-Finger Gripper with adapter flange, linear guide rails & stepped jaws
   const gripperGroup = new THREE.Group();
+  // Mounting adapter flange between ISO wrist & gripper housing
+  const gripAdapter = new THREE.Mesh(cylZ(28, 28, 8, 32), brushedAluMat);
+  gripAdapter.position.set(0, 0, 4 * MM);
+  gripperGroup.add(gripAdapter);
+
   const gripShape = new THREE.Shape();
   gripShape.moveTo(-46 * MM, -22 * MM);
   gripShape.lineTo(46 * MM, -22 * MM);
@@ -704,27 +826,35 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
   gripShape.lineTo(-46 * MM, 22 * MM);
   gripShape.closePath();
   const gripBodyGeo = new THREE.ExtrudeGeometry(gripShape, {
-    depth: 44 * MM,
+    depth: 40 * MM,
     bevelEnabled: !isGhost,
     bevelThickness: 2.5 * MM,
     bevelSize: 2 * MM,
     bevelSegments: 2,
   });
   const gripperBody = new THREE.Mesh(gripBodyGeo, darkAnodizedMat);
-  gripperBody.position.set(0, 0, 2 * MM);
+  gripperBody.position.set(0, 0, 6 * MM);
   registerBody('Narzędzie (TCP)', gripperBody);
   gripperGroup.add(gripperBody);
 
-  // Twin chrome linear rails on front face
+  // Subtle side anodized accent bars & status slit
+  if (!isGhost) {
+    const gAccent = new THREE.Mesh(new THREE.BoxGeometry(58 * MM, 4 * MM, 6 * MM), accentRingMat);
+    gAccent.position.set(0, -24.5 * MM, 26 * MM);
+    gripperGroup.add(gAccent);
+  }
+
+  // Twin hardened steel linear guide rails on front face
   for (const gy of [-10 * MM, 10 * MM]) {
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(3.2 * MM, 3.2 * MM, 88 * MM, 12), brushedAluMat);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(3.4 * MM, 3.4 * MM, 90 * MM, 14), brushedAluMat);
     rod.rotation.z = Math.PI / 2;
-    rod.position.set(0, gy, 49 * MM);
+    rod.position.set(0, gy, 50 * MM);
     gripperGroup.add(rod);
   }
 
   const fingerLen = TOOLS.gripper.tcpOffsetZ + TOOLS.gripper.tipExtraZ - 54;
   const fingerThick = 11, fingerDepth = 26;
+  const jawCarriageGeo = new THREE.BoxGeometry(16 * MM, 30 * MM, 12 * MM);
   const fingerGeo = new THREE.BoxGeometry(fingerThick * MM, fingerDepth * MM, fingerLen * MM);
   const fingerLeft = new THREE.Mesh(fingerGeo, brushedAluMat);
   fingerLeft.position.set(0, 0, (54 + fingerLen / 2) * MM);
@@ -733,7 +863,15 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
   fingerRight.position.set(0, 0, (54 + fingerLen / 2) * MM);
   registerBody('Narzędzie (TCP)', fingerRight);
 
-  const padGeo = new THREE.BoxGeometry(3.2 * MM, (fingerDepth - 2) * MM, (fingerLen - 8) * MM);
+  // Sliding anodized guide carriages mounted behind each jaw
+  const carriageL = new THREE.Mesh(jawCarriageGeo, secondaryMat);
+  carriageL.position.set(0, 0, -(fingerLen / 2 - 4) * MM);
+  const carriageR = new THREE.Mesh(jawCarriageGeo, secondaryMat);
+  carriageR.position.set(0, 0, -(fingerLen / 2 - 4) * MM);
+  fingerLeft.add(carriageL);
+  fingerRight.add(carriageR);
+
+  const padGeo = new THREE.BoxGeometry(3.4 * MM, (fingerDepth - 2) * MM, (fingerLen - 10) * MM);
   const padLeft = new THREE.Mesh(padGeo, rubberMat);
   padLeft.position.set((fingerThick / 2 + 0.5) * MM, 0, 3 * MM);
   fingerLeft.add(padLeft);
@@ -832,9 +970,9 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
   if (isGhost) tcpAxes.visible = false;
   root.add(tcpAxes);
 
-  // Dual dynamic cables (main black corrugated hose + blue 6 mm pneumatic tube)
-  const mainCable = isGhost ? null : new DynamicCableTube(cableMat, 0.0108, true, 30);
-  const airTube = isGhost ? null : new DynamicCableTube(blueTubeMat, 0.0034, false, 30);
+  // Dual dynamic cables (main black corrugated conduit + blue 6 mm pneumatic tube)
+  const mainCable = isGhost ? null : new DynamicCableTube(cableMat, 0.0112, true, 40);
+  const airTube = isGhost ? null : new DynamicCableTube(blueTubeMat, 0.0036, false, 40);
   if (mainCable) root.add(mainCable.mesh);
   if (airTube) root.add(airTube.mesh);
 
@@ -929,6 +1067,7 @@ export function createRobotMeshRig(options: CreateRobotOptions = {}): RobotMeshR
     airTube?.dispose();
     powderMaps?.dispose();
     brushedMaps?.dispose();
+    polymerMaps?.dispose();
     vernierTex?.dispose();
     warnTex?.dispose();
     plateTex?.dispose();

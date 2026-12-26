@@ -27,7 +27,7 @@ export interface JointConfig {
 }
 
 /**
- * Standard Denavit-Hartenberg parameters for the KR-600 6-DOF manipulator
+ * Standard Denavit-Hartenberg parameters for the Kinematyk K6 6-DOF manipulator
  * (spherical wrist architecture, Z-up world frame, millimeters & radians).
  *
  * Zero pose [0, 0, 0, 0, 0, 0]:

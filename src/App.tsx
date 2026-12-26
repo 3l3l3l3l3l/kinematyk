@@ -89,7 +89,7 @@ export function App() {
   const showGizmoToggle = (activeTab === 'jog' && jogMode === 'cartesian') || activeTab === 'scene';
 
   return (
-    <div className="w-screen h-screen flex flex-col bg-[#F8F9FA] overflow-hidden">
+    <div className="w-screen h-screen flex flex-col bg-[#111418] text-[#E6EBF2] overflow-hidden">
       <TopBar
         onOpenPostProcessor={() => setPostProcessorOpen(true)}
         isRecording={isRecording}
@@ -98,18 +98,18 @@ export function App() {
 
       <main className="flex-1 flex min-h-0 overflow-hidden">
         <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-          <section className="flex-1 relative min-w-0 min-h-0 bg-[#EEF2F6] overflow-hidden">
+          <section className="flex-1 relative min-w-0 min-h-0 bg-[#262C34] overflow-hidden">
             <div ref={viewportRef} className="w-full h-full" />
 
             {/* Camera preset bar */}
             <div className="absolute top-2.5 left-2.5 flex items-center gap-2 pointer-events-auto flex-wrap">
-              <div className="flex border border-[#E2E8F0] bg-white/90 backdrop-blur-[2px]">
+              <div className="flex border border-[#2B323D] bg-[#171B21]/92 backdrop-blur-[2px]">
                 {CAMERA_BUTTONS.map((cam, idx) => (
                   <button
                     key={cam.id}
                     type="button"
                     onClick={() => requestCamera(cam.id)}
-                    className={`h-[26px] px-2 text-[11px] cursor-pointer transition-colors ${idx < CAMERA_BUTTONS.length - 1 ? 'border-r border-[#E2E8F0]' : ''} ${cameraMode === cam.id ? 'bg-[#2563EB] text-white font-medium' : 'text-[#0F172A] hover:bg-[#F1F5F9]'}`}
+                    className={`h-[26px] px-2.5 text-[11px] font-mono cursor-pointer transition-colors ${idx < CAMERA_BUTTONS.length - 1 ? 'border-r border-[#2B323D]' : ''} ${cameraMode === cam.id ? 'bg-[#EA580C] text-white font-semibold' : 'text-[#94A0B2] hover:bg-[#232933] hover:text-[#E6EBF2]'}`}
                   >
                     {cam.label}
                   </button>
@@ -117,9 +117,9 @@ export function App() {
               </div>
 
               {showGizmoToggle && (
-                <div className="flex border border-[#E2E8F0] bg-white">
-                  <button type="button" onClick={() => controllerRef.current?.setGizmoMode('translate')} className={`h-[26px] px-2 text-[11px] border-r border-[#E2E8F0] cursor-pointer ${gizmoMode === 'translate' ? 'bg-[#2563EB] text-white' : 'text-[#64748B]'}`}>Przesuwanie</button>
-                  <button type="button" onClick={() => controllerRef.current?.setGizmoMode('rotate')} className={`h-[26px] px-2 text-[11px] cursor-pointer ${gizmoMode === 'rotate' ? 'bg-[#2563EB] text-white' : 'text-[#64748B]'}`}>Obrót</button>
+                <div className="flex border border-[#2B323D] bg-[#171B21]/92">
+                  <button type="button" onClick={() => controllerRef.current?.setGizmoMode('translate')} className={`h-[26px] px-2.5 text-[11px] font-mono border-r border-[#2B323D] cursor-pointer ${gizmoMode === 'translate' ? 'bg-[#EA580C] text-white font-semibold' : 'text-[#94A0B2] hover:text-[#E6EBF2]'}`}>Przesuwanie</button>
+                  <button type="button" onClick={() => controllerRef.current?.setGizmoMode('rotate')} className={`h-[26px] px-2.5 text-[11px] font-mono cursor-pointer ${gizmoMode === 'rotate' ? 'bg-[#EA580C] text-white font-semibold' : 'text-[#94A0B2] hover:text-[#E6EBF2]'}`}>Obrót</button>
                 </div>
               )}
             </div>
@@ -127,40 +127,40 @@ export function App() {
             {/* PiP Wrist Camera frame overlay (matches WebGL scissor rect: left 12, bottom 44, 212x136) */}
             {showPiP && (
               <div
-                className="absolute pointer-events-none border border-[#0F172A] flex flex-col justify-between"
+                className="absolute pointer-events-none border border-[#EA580C] flex flex-col justify-between"
                 style={{ left: 12, bottom: 44, width: 212, height: 136 }}
               >
-                <div className="px-1.5 py-0.5 bg-[#0F172A]/80 text-white font-mono text-[9.5px] flex justify-between">
+                <div className="px-1.5 py-0.5 bg-[#111418]/90 text-[#E6EBF2] font-mono text-[9.5px] flex justify-between border-b border-[#2B323D]">
                   <span>TCP CAM</span>
-                  <span>{pipDistMm.toFixed(0)} mm</span>
+                  <span className="text-[#F97316]">{pipDistMm.toFixed(0)} mm</span>
                 </div>
                 <div className="flex-1 relative">
                   <svg className="absolute inset-0 w-full h-full" viewBox="0 0 212 110">
-                    <line x1="94" y1="55" x2="118" y2="55" stroke="#2563EB" strokeWidth="1.2" />
-                    <line x1="106" y1="43" x2="106" y2="67" stroke="#2563EB" strokeWidth="1.2" />
-                    <circle cx="106" cy="55" r="8" fill="none" stroke="#2563EB" strokeWidth="1" />
+                    <line x1="94" y1="55" x2="118" y2="55" stroke="#EA580C" strokeWidth="1.2" />
+                    <line x1="106" y1="43" x2="106" y2="67" stroke="#EA580C" strokeWidth="1.2" />
+                    <circle cx="106" cy="55" r="8" fill="none" stroke="#EA580C" strokeWidth="1" />
                   </svg>
                 </div>
               </div>
             )}
 
-            {/* Bottom-left minimal status strip */}
+            {/* Bottom-left minimal industrial telemetry badge strip */}
             <div className="absolute bottom-2.5 left-2.5 flex items-center gap-2 pointer-events-auto">
               {showTrail && (
-                <div className="flex items-center gap-2.5 px-2 py-1 border border-[#E2E8F0] bg-white/95 text-[10.5px] font-mono text-[#64748B]">
-                  <span className="flex items-center gap-1"><span className="inline-block w-3 h-[2px] bg-[#64748B]" />PTP</span>
-                  <span className="flex items-center gap-1"><span className="inline-block w-3 h-[2px] bg-[#2563EB]" />LIN</span>
-                  <span className="flex items-center gap-1"><span className="inline-block w-3 h-[2px] bg-[#0D9488]" />CIRC</span>
+                <div className="flex items-center gap-2.5 px-2.5 py-1 border border-[#2B323D] bg-[#171B21]/92 text-[10.5px] font-mono text-[#94A0B2]">
+                  <span className="flex items-center gap-1.5"><span className="inline-block w-3 h-[2px] bg-[#94A3B8]" />PTP</span>
+                  <span className="flex items-center gap-1.5"><span className="inline-block w-3 h-[2px] bg-[#3B82F6]" />LIN</span>
+                  <span className="flex items-center gap-1.5"><span className="inline-block w-3 h-[2px] bg-[#14B8A6]" />CIRC</span>
                 </div>
               )}
 
               {showConveyor && (
-                <div className="flex items-center gap-2 px-2 py-0.5 border border-[#E2E8F0] bg-white/95 text-[10.5px] font-mono">
-                  <button type="button" onClick={() => setConveyorRunning(!conveyorRunning)} className="text-[#0F172A] hover:text-[#2563EB] cursor-pointer">
-                    TAŚMA: {conveyorRunning ? 'ON' : 'OFF'}
+                <div className="flex items-center gap-2 px-2.5 py-1 border border-[#2B323D] bg-[#171B21]/92 text-[10.5px] font-mono">
+                  <button type="button" onClick={() => setConveyorRunning(!conveyorRunning)} className="text-[#E6EBF2] hover:text-[#F97316] cursor-pointer">
+                    TAŚMA: <span className={conveyorRunning ? 'text-[#4ADE80]' : 'text-[#94A0B2]'}>{conveyorRunning ? 'ON' : 'OFF'}</span>
                   </button>
-                  <span className="text-[#CBD5E1]">|</span>
-                  <span className={sensorTriggered ? 'text-[#16A34A] font-semibold' : 'text-[#DC2626]'}>
+                  <span className="text-[#2B323D]">|</span>
+                  <span className={sensorTriggered ? 'text-[#4ADE80] font-semibold' : 'text-[#F87171]'}>
                     DI0: {sensorTriggered ? 'DETAL' : 'BRAK'}
                   </span>
                 </div>

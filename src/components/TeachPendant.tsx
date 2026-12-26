@@ -24,8 +24,8 @@ export function TeachPendant({ gizmoMode, onChangeGizmoMode }: TeachPendantProps
   ];
 
   return (
-    <aside className="w-[316px] shrink-0 bg-white border-l border-[#E2E8F0] flex flex-col min-h-0">
-      <nav className="grid grid-cols-4 border-b border-[#E2E8F0] shrink-0">
+    <aside className="w-[316px] shrink-0 bg-[#171B21] border-l border-[#2B323D] flex flex-col min-h-0">
+      <nav className="grid grid-cols-4 border-b border-[#2B323D] shrink-0 bg-[#13171C]">
         {tabs.map((tab, idx) => {
           const active = activeTab === tab.id;
           return (
@@ -33,14 +33,14 @@ export function TeachPendant({ gizmoMode, onChangeGizmoMode }: TeachPendantProps
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`h-[36px] text-[11.5px] font-medium cursor-pointer border-b-2 ${
-                idx < tabs.length - 1 ? 'border-r border-r-[#E2E8F0]' : ''
+              className={`h-[36px] text-[11px] font-mono uppercase tracking-wider font-semibold cursor-pointer border-b-2 transition-colors ${
+                idx < tabs.length - 1 ? 'border-r border-r-[#2B323D]' : ''
               } ${
                 active
-                  ? 'border-b-[#2563EB] text-[#2563EB] bg-white'
+                  ? 'border-b-[#EA580C] text-[#F1F5F9] bg-[#171B21]'
                   : tab.id === 'diagnostics' && hasCollision
-                    ? 'border-b-transparent text-[#DC2626] bg-[#F8F9FA]'
-                    : 'border-b-transparent text-[#64748B] bg-[#F8F9FA] hover:text-[#0F172A]'
+                    ? 'border-b-transparent text-[#F87171] bg-[#13171C]'
+                    : 'border-b-transparent text-[#8B95A5] bg-[#13171C] hover:text-[#E6EBF2] hover:bg-[#1A1F26]'
               }`}
             >
               {tab.label}

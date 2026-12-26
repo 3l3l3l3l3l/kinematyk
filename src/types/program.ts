@@ -139,7 +139,7 @@ export interface PresetProgram {
 }
 
 export interface ExportedProgramFile {
-  format: 'kr600-program-v3';
+  format: 'kinematyk-program-v1' | 'kr600-program-v3';
   name: string;
   toolId?: ToolId;
   steps: ProgramStep[];

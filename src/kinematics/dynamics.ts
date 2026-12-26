@@ -20,7 +20,7 @@ const GRAVITY_MM_S2 = 9.81 * 1000; // actually keep conversion explicit to meter
 void GRAVITY_MM_S2;
 const G = 9.81; // m/s^2
 
-/** Approximate KR-600 rigid-body link masses (kg) for static gravity torque model. */
+/** Approximate Kinematyk K6 rigid-body link masses (kg) for static gravity torque model. */
 const LINK_MASSES_KG: readonly [number, number, number, number, number] = [
   11.0, // Link 2 (lower arm)
   6.5,  // Link 3 (elbow housing)

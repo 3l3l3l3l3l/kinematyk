@@ -21,10 +21,10 @@ export function StatusBar() {
 
   const statusColor =
     statusCode === 'KOLIZJA' || statusCode === 'E-STOP'
-      ? 'text-[#DC2626]'
+      ? 'text-[#F87171]'
       : statusCode === 'OSOBLIWOŚĆ' || statusCode === 'LIMIT OSI'
-        ? 'text-[#B45309]'
-        : 'text-[#0F172A]';
+        ? 'text-[#FBBF24]'
+        : 'text-[#4ADE80]';
 
   const [x, y, z] = fk.tcpPosition;
   const { roll, pitch, yaw } = fk.tcpRpyDeg;
@@ -37,32 +37,33 @@ export function StatusBar() {
   };
 
   return (
-    <footer className="h-[28px] shrink-0 bg-white border-t border-[#E2E8F0] px-3 flex items-center justify-between gap-3 text-[11px]">
+    <footer className="h-[28px] shrink-0 bg-[#171B21] border-t border-[#2B323D] px-3 flex items-center justify-between gap-3 text-[11px]">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-[#64748B] truncate">{hint}</span>
+        <span className="text-[#8B95A5] truncate">{hint}</span>
         {gamepadConnected && (
-          <span className="font-mono text-[10.5px] text-[#2563EB] shrink-0">
+          <span className="font-mono text-[10.5px] text-[#60A5FA] shrink-0">
             PAD OK
           </span>
         )}
       </div>
 
-      <div className="flex items-center gap-3 font-mono tabular-nums shrink-0 text-[#0F172A]">
+      <div className="flex items-center gap-3 font-mono tabular-nums shrink-0 text-[#E6EBF2]">
         <div>
-          <span className="text-[#64748B] mr-1">TCP:</span>
+          <span className="text-[#8B95A5] mr-1">TCP:</span>
           <span>
-            {fmt(x)} / {fmt(y)} / {fmt(z)} mm
+            {fmt(x)} / {fmt(y)} / {fmt(z)} <span className="text-[#687487]">mm</span>
           </span>
         </div>
-        <div className="h-3 w-px bg-[#E2E8F0]" />
+        <div className="h-3 w-px bg-[#2B323D]" />
         <div className="hidden sm:block">
-          <span className="text-[#64748B] mr-1">RPY:</span>
+          <span className="text-[#8B95A5] mr-1">RPY:</span>
           <span>
             {fmtAngle(roll)} / {fmtAngle(pitch)} / {fmtAngle(yaw)}°
           </span>
         </div>
-        <div className="h-3 w-px bg-[#E2E8F0]" />
-        <div className={`font-semibold tracking-wide ${statusColor}`}>
+        <div className="h-3 w-px bg-[#2B323D]" />
+        <div className={`font-semibold tracking-wider flex items-center gap-1.5 ${statusColor}`}>
+          <span className="w-1.5 h-1.5 rounded-full bg-current inline-block" />
           {statusCode}
         </div>
       </div>

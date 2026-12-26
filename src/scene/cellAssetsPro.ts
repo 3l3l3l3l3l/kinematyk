@@ -27,10 +27,10 @@ const FLOOR_Z = -420 * MM;
 export function createProCellAssets(): ProCellAssetsRig {
   const root = new THREE.Group();
 
-  const aluMat = new THREE.MeshStandardMaterial({ color: 0xb0bac5, metalness: 0.78, roughness: 0.32 });
-  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.94, roughness: 0.14 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.38 });
-  const slateMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.68, roughness: 0.36 });
+  const aluMat = new THREE.MeshStandardMaterial({ color: 0xb6bec8, metalness: 0.85, roughness: 0.28 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdce2e9, metalness: 0.92, roughness: 0.18 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e2228, metalness: 0.55, roughness: 0.42 });
+  const slateMat = new THREE.MeshStandardMaterial({ color: 0x3f4754, metalness: 0.65, roughness: 0.36 });
 
   // --- 1. 7TH AXIS LINEAR RAIL (E1: 0..1500 mm along World Y) ---
   const railGroup = new THREE.Group();
@@ -133,9 +133,9 @@ export function createProCellAssets(): ProCellAssetsRig {
   posGroup.visible = false;
   root.add(posGroup);
 
-  // --- 3. ANDON SIGNAL TOWER (floor mast beside table rear-left) ---
+  // --- 3. ANDON SIGNAL TOWER (floor mast beside table rear-left, clear of robot silhouette) ---
   const andonGroup = new THREE.Group();
-  andonGroup.position.set(-340 * MM, 430 * MM, 0);
+  andonGroup.position.set(-560 * MM, 490 * MM, 0);
 
   const mastH = 880 * MM;
   const mastGeo = new THREE.CylinderGeometry(14 * MM, 14 * MM, mastH, 16);
@@ -259,15 +259,15 @@ export function createProCellAssets(): ProCellAssetsRig {
     lastHmiUpdateMs = nowMs;
 
     const c = hmiCtx;
-    c.fillStyle = data.eStopActive ? '#7f1d1d' : '#0f172a';
+    c.fillStyle = data.eStopActive ? '#450a0a' : '#111418';
     c.fillRect(0, 0, 320, 210);
 
     // Top bar
-    c.fillStyle = data.eStopActive ? '#dc2626' : '#2563eb';
+    c.fillStyle = data.eStopActive ? '#dc2626' : '#ea580c';
     c.fillRect(0, 0, 320, 34);
-    c.fillStyle = '#ffffff';
-    c.font = 'bold 16px monospace';
-    c.fillText('KR-600 HMI  //  STAT', 12, 22);
+    c.fillStyle = '#f8fafc';
+    c.font = 'bold 15px monospace';
+    c.fillText('KINEMATYK  //  HMI', 12, 22);
 
     // Status
     c.fillStyle =
@@ -279,7 +279,7 @@ export function createProCellAssets(): ProCellAssetsRig {
     c.font = 'bold 20px monospace';
     c.fillText(`STAN: ${data.status}`, 12, 64);
 
-    c.fillStyle = '#f8fafc';
+    c.fillStyle = '#e6ebf2';
     c.font = 'bold 14px monospace';
     const throughput =
       data.stats.lastCycleTimeSec > 0.2 ? Math.round(3600 / data.stats.lastCycleTimeSec) : 0;

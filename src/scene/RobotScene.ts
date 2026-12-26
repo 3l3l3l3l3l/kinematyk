@@ -63,7 +63,7 @@ interface ActiveSegmentRunner {
 }
 
 const CAMERA_PRESETS: Record<'iso' | 'front' | 'side' | 'top', { pos: [number, number, number]; target: [number, number, number] }> = {
-  iso: { pos: [1.38, -1.24, 0.96], target: [0.24, 0.08, 0.22] },
+  iso: { pos: [1.46, -1.36, 0.96], target: [0.18, 0.08, 0.21] },
   front: { pos: [1.7, 0.1, 0.34], target: [0.22, 0.1, 0.26] },
   side: { pos: [0.28, -1.72, 0.34], target: [0.28, 0.15, 0.26] },
   top: { pos: [0.3, 0.1, 2.05], target: [0.3, 0.1, 0.1] },
@@ -79,6 +79,7 @@ export class RobotSceneController {
   private envRT: THREE.WebGLRenderTarget;
   private hemiLight: THREE.HemisphereLight;
   private keyLight: THREE.DirectionalLight;
+  private fillLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
   private activeLighting: LightingPreset = 'hall';
   private activeQuality: 'high' | 'performance' = 'high';
@@ -159,30 +160,30 @@ export class RobotSceneController {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.autoClear = false;
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xe6ecf3);
-    this.scene.fog = new THREE.Fog(0xe6ecf3, 4.4, 11.2);
+    this.scene.background = new THREE.Color(0x262c34);
+    this.scene.fog = new THREE.Fog(0x262c34, 5.2, 13.5);
 
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.pmrem.compileEquirectangularShader();
     this.envRT = buildIndustrialEnvRT(this.pmrem, 'hall');
     this.scene.environment = this.envRT.texture;
 
-    this.camera = new THREE.PerspectiveCamera(40, width / height, 0.02, 32);
+    this.camera = new THREE.PerspectiveCamera(39, width / height, 0.02, 32);
     this.camera.up.set(0, 0, 1);
     this.camera.position.set(...CAMERA_PRESETS.iso.pos);
 
     this.pipCamera = new THREE.PerspectiveCamera(56, 212 / 136, 0.02, 10);
 
-    // Selective post-processing pipeline (high threshold prevents table/paint glare blowout)
+    // Restrained selective post-processing: blooms only HDR > 1.55 (welding arc & tiny LEDs)
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.22, 0.34, 1.38);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.14, 0.25, 1.55);
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
 
@@ -199,26 +200,30 @@ export class RobotSceneController {
     });
     this.orbit.update();
 
-    this.hemiLight = new THREE.HemisphereLight(0xffffff, 0xb8c4d0, 0.85);
-    this.hemiLight.position.set(0, 0, 3);
+    this.hemiLight = new THREE.HemisphereLight(0xdce6f2, 0x262c34, 0.62);
+    this.hemiLight.position.set(0, 0, 3.5);
     this.scene.add(this.hemiLight);
 
-    this.keyLight = new THREE.DirectionalLight(0xfffaf2, 1.48);
-    this.keyLight.position.set(1.85, -1.65, 2.95);
+    this.keyLight = new THREE.DirectionalLight(0xfff5e6, 2.05);
+    this.keyLight.position.set(2.05, -1.75, 3.15);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(2048, 2048);
     this.keyLight.shadow.camera.near = 0.4;
-    this.keyLight.shadow.camera.far = 7.8;
-    this.keyLight.shadow.camera.left = -1.4;
-    this.keyLight.shadow.camera.right = 1.6;
-    this.keyLight.shadow.camera.top = 1.5;
-    this.keyLight.shadow.camera.bottom = -1.4;
-    this.keyLight.shadow.bias = -0.00035;
+    this.keyLight.shadow.camera.far = 8.4;
+    this.keyLight.shadow.camera.left = -1.6;
+    this.keyLight.shadow.camera.right = 1.7;
+    this.keyLight.shadow.camera.top = 1.75;
+    this.keyLight.shadow.camera.bottom = -1.5;
+    this.keyLight.shadow.bias = -0.0003;
     this.keyLight.shadow.normalBias = 0.018;
     this.scene.add(this.keyLight);
 
-    this.rimLight = new THREE.DirectionalLight(0xc7dfff, 0.58);
-    this.rimLight.position.set(-1.7, 1.9, 1.5);
+    this.fillLight = new THREE.DirectionalLight(0xb8cde8, 0.58);
+    this.fillLight.position.set(1.6, 2.2, 1.45);
+    this.scene.add(this.fillLight);
+
+    this.rimLight = new THREE.DirectionalLight(0xd6e6ff, 0.92);
+    this.rimLight.position.set(-1.95, 1.75, 1.85);
     this.scene.add(this.rimLight);
 
     this.cellEnv = createCellEnvironment();
@@ -248,11 +253,11 @@ export class RobotSceneController {
     this.workspaceGroup.add(
       new THREE.Mesh(
         sphereGeo,
-        new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.04, side: THREE.DoubleSide, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: 0xea580c, transparent: true, opacity: 0.04, side: THREE.DoubleSide, depthWrite: false }),
       ),
       new THREE.LineSegments(
         new THREE.WireframeGeometry(sphereGeo),
-        new THREE.LineBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.13 }),
+        new THREE.LineBasicMaterial({ color: 0xea580c, transparent: true, opacity: 0.14 }),
       ),
     );
     this.workspaceGroup.position.set(0.05, 0, SHOULDER_HEIGHT_MM * MM);
@@ -269,7 +274,7 @@ export class RobotSceneController {
     this.targetProxy = new THREE.Object3D();
     this.targetDot = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.015, 0),
-      new THREE.MeshBasicMaterial({ color: 0x2563eb, wireframe: true }),
+      new THREE.MeshBasicMaterial({ color: 0xea580c, wireframe: true }),
     );
     this.targetProxy.add(this.targetDot);
     this.scene.add(this.targetProxy);
@@ -347,7 +352,7 @@ export class RobotSceneController {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `kr600-demo-${Date.now()}.webm`;
+        a.download = `kinematyk-demo-${Date.now()}.webm`;
         a.click();
         URL.revokeObjectURL(url);
         this.mediaRecorder = null;
@@ -502,32 +507,35 @@ export class RobotSceneController {
     this.scene.environment = this.envRT.texture;
 
     if (preset === 'dark') {
-      this.scene.background = new THREE.Color(0x0f172a);
-      this.scene.fog = new THREE.Fog(0x0f172a, 4.0, 10.5);
-      this.hemiLight.intensity = 0.22;
-      this.keyLight.intensity = 0.48;
-      this.rimLight.intensity = 0.65;
-      this.rimLight.color.setHex(0x60a5fa);
+      this.scene.background = new THREE.Color(0x11151b);
+      this.scene.fog = new THREE.Fog(0x11151b, 4.4, 11.2);
+      this.hemiLight.intensity = 0.28;
+      this.keyLight.intensity = 1.05;
+      this.fillLight.intensity = 0.28;
+      this.rimLight.intensity = 0.85;
+      this.rimLight.color.setHex(0x93c5fd);
       this.renderer.toneMappingExposure = 1.02;
-      this.bloomPass.strength = 0.28;
-    } else if (preset === 'studio') {
-      this.scene.background = new THREE.Color(0xf8fafc);
-      this.scene.fog = new THREE.Fog(0xf8fafc, 4.8, 12.2);
-      this.hemiLight.intensity = 0.94;
-      this.keyLight.intensity = 1.32;
-      this.rimLight.intensity = 0.58;
-      this.rimLight.color.setHex(0xe2e8f0);
-      this.renderer.toneMappingExposure = 1.05;
-      this.bloomPass.strength = 0.2;
-    } else {
-      this.scene.background = new THREE.Color(0xe6ecf3);
-      this.scene.fog = new THREE.Fog(0xe6ecf3, 4.4, 11.2);
-      this.hemiLight.intensity = 0.84;
-      this.keyLight.intensity = 1.28;
-      this.rimLight.intensity = 0.52;
-      this.rimLight.color.setHex(0xc7dfff);
-      this.renderer.toneMappingExposure = 1.04;
       this.bloomPass.strength = 0.22;
+    } else if (preset === 'studio') {
+      this.scene.background = new THREE.Color(0xc8d0da);
+      this.scene.fog = new THREE.Fog(0xc8d0da, 5.2, 13.5);
+      this.hemiLight.intensity = 0.82;
+      this.keyLight.intensity = 1.45;
+      this.fillLight.intensity = 0.52;
+      this.rimLight.intensity = 0.62;
+      this.rimLight.color.setHex(0xe2e8f0);
+      this.renderer.toneMappingExposure = 1.04;
+      this.bloomPass.strength = 0.12;
+    } else {
+      this.scene.background = new THREE.Color(0x262c34);
+      this.scene.fog = new THREE.Fog(0x262c34, 5.2, 13.5);
+      this.hemiLight.intensity = 0.62;
+      this.keyLight.intensity = 2.05;
+      this.fillLight.intensity = 0.58;
+      this.rimLight.intensity = 0.92;
+      this.rimLight.color.setHex(0xd6e6ff);
+      this.renderer.toneMappingExposure = 1.05;
+      this.bloomPass.strength = 0.14;
     }
   }
 
@@ -781,9 +789,9 @@ export class RobotSceneController {
     let markerNum = 0;
 
     const dotGeo = new THREE.SphereGeometry(0.006, 8, 8);
-    const circMat = new THREE.LineBasicMaterial({ color: 0x0d9488, transparent: true, opacity: 0.9 });
-    const linMat = new THREE.LineBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.55 });
-    const ptpMat = new THREE.LineDashedMaterial({ color: 0x64748b, dashSize: 0.025, gapSize: 0.018, transparent: true, opacity: 0.55 });
+    const circMat = new THREE.LineBasicMaterial({ color: 0x14b8a6, transparent: true, opacity: 0.9 });
+    const linMat = new THREE.LineBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.72 });
+    const ptpMat = new THREE.LineDashedMaterial({ color: 0x94a3b8, dashSize: 0.025, gapSize: 0.018, transparent: true, opacity: 0.6 });
 
     for (const s of steps) {
       if (s.type !== 'PTP' && s.type !== 'LIN' && s.type !== 'CIRC') continue;
@@ -822,7 +830,7 @@ export class RobotSceneController {
       if (s.zoneMm && s.zoneMm > 0) blendPts.push({ pos: pt, zoneMm: s.zoneMm });
       else blendPts.push({ pos: pt, zoneMm: 0 });
 
-      const colorHex = s.type === 'CIRC' ? '#0d9488' : s.type === 'LIN' ? '#2563eb' : '#475569';
+      const colorHex = s.type === 'CIRC' ? '#14b8a6' : s.type === 'LIN' ? '#3b82f6' : '#94a3b8';
       const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: colorHex }));
       dot.position.copy(vCurr);
       this.programPathGroup.add(dot);
@@ -841,7 +849,7 @@ export class RobotSceneController {
       const bVecs = blended.map((p) => new THREE.Vector3(p[0] * MM, p[1] * MM, p[2] * MM));
       const bLine = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(bVecs),
-        new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.25 }),
+        new THREE.LineBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.45 }),
       );
       this.programPathGroup.add(bLine);
     }
@@ -1149,7 +1157,7 @@ export class RobotSceneController {
         }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-        const col = seg.type === 'CIRC' ? 0x0d9488 : seg.type === 'LIN' ? 0x2563eb : 0x64748b;
+        const col = seg.type === 'CIRC' ? 0x14b8a6 : seg.type === 'LIN' ? 0x3b82f6 : 0x94a3b8;
         this.trailGroup.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: seg.type === 'PTP' ? 0.65 : 0.96 })));
       }
     }

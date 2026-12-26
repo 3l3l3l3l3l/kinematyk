@@ -28,14 +28,14 @@ export function exportProgramCode(
   programName: string,
   steps: readonly ExportableStep[],
 ): string {
-  const safeName = programName.replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 28) || 'kr600_prog';
+  const safeName = programName.replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 28) || 'kinematyk_prog';
 
   if (format === 'krl') {
     const lines: string[] = [
       `&ACCESS RVP`,
       `&REL 1`,
       `DEF ${safeName}( )`,
-      `  ; Wygenerowano przez KR-600 Simulator`,
+      `  ; Wygenerowano przez Kinematyk`,
       `  BAS (#INITMOV, 0)`,
       `  $VEL.CP = 0.50`,
     ];
@@ -83,7 +83,7 @@ export function exportProgramCode(
   if (format === 'rapid') {
     const lines: string[] = [
       `MODULE ${safeName}`,
-      `  ! Wygenerowano przez KR-600 Simulator`,
+      `  ! Wygenerowano przez Kinematyk`,
       `  PROC main()`,
     ];
     for (const s of steps) {
@@ -127,7 +127,7 @@ export function exportProgramCode(
   if (format === 'urscript') {
     const lines: string[] = [
       `def ${safeName}():`,
-      `  # Wygenerowano przez KR-600 Simulator`,
+      `  # Wygenerowano przez Kinematyk`,
     ];
     for (const s of steps) {
       const r = s.zoneMm && s.zoneMm > 0 ? `, r=${f(s.zoneMm * 0.001, 3)}` : '';
@@ -176,7 +176,7 @@ export function exportProgramCode(
 
   // Standard G-code (.gcode)
   const lines: string[] = [
-    `; KR-600 Simulator -> ${safeName}.gcode`,
+    `; Kinematyk -> ${safeName}.gcode`,
     `G21 ; mm`,
     `G90 ; absolute`,
   ];
